@@ -103,7 +103,12 @@ export class AutoModManager {
             return true;
         }
         const guildSettings = await GuildSettings.get(message.guild.id);
-        return message.member.permissions.has(PermissionFlagsBits.ManageMessages) || guildSettings.isProtected(message.member);
+        // message.member is resolved from the cache and is null if the author left or was removed in the meantime
+        const member = message.member;
+        if (!member) {
+            return true;
+        }
+        return member.permissions.has(PermissionFlagsBits.ManageMessages) || guildSettings.isProtected(member);
     }
 
     /**

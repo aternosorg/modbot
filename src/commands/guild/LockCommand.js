@@ -22,7 +22,9 @@ export default class LockCommand extends BaseLockCommand {
      * @returns {Promise<ChannelWrapper[]>}
      */
     async getChannels(interaction) {
+        // fetch() returns null for channel types discord.js doesn't know
         return (await interaction.guild.channels.fetch())
+            .filter(channel => channel !== null)
             .map(channel => new ChannelWrapper(channel))
             .filter(channel => channel.isLockable());
     }

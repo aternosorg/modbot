@@ -27,6 +27,10 @@ export default class UnlockCommand extends BaseLockCommand {
         /** @type {ChannelWrapper[]} */
         const channels = [];
         for (const [id, channel] of (await interaction.guild.channels.fetch()).entries()) {
+            // fetch() returns null for channel types discord.js doesn't know
+            if (!channel) {
+                continue;
+            }
             const channelSettings = await ChannelSettings.get(id);
             if (Object.keys(channelSettings.lock).length) {
                 channels.push(new ChannelWrapper(channel));
