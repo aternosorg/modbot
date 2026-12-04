@@ -1,21 +1,19 @@
 import SubCommand from '../SubCommand.js';
 import ErrorEmbed from '../../formatting/embeds/ErrorEmbed.js';
-import {resolveCname} from 'dns/promises';
 import {inlineCode} from 'discord.js';
+import {isIP} from 'net';
 import GuildSettings from '../../settings/GuildSettings.js';
-import Request from '../../bot/Request.js';
+import Zendesk from '../../apis/Zendesk.js';
 import EmbedWrapper from '../../formatting/embeds/EmbedWrapper.js';
 import colors from '../../util/colors.js';
 import commandManager from '../CommandManager.js';
-
-const ZENDESK_REGEX = /^([\w.]+)\.zendesk\.com$/i;
 
 export default class HelpCenterCommand extends SubCommand {
 
     buildOptions(builder) {
         builder.addStringOption(option => option
             .setName('domain')
-            .setDescription('Zendesk help center domain (e.g. \'aternos.zendesk.com\' or \'support.aternos.org\').')
+            .setDescription('Help center domain (e.g. \'aternos.zendesk.com\' or \'support.aternos.org\').')
             .setRequired(false)
         );
         return super.buildOptions(builder);
@@ -35,91 +33,62 @@ export default class HelpCenterCommand extends SubCommand {
                 .toMessage()
             );
         }
-        const domain = this.findDomain(option);
-        if (!domain) {
+        const host = this.findHost(option);
+        if (!host) {
             return await interaction.reply(ErrorEmbed.message('Invalid domain!'));
         }
 
-        const name = await this.findHelpCenterName(domain);
-        if (!name) {
-            return await interaction.reply(ErrorEmbed.message('Only Zendesk help centers are supported. ' +
-                `You must have a CNAME on your domain or use the ${inlineCode('.zendesk.com')} domain.`)
-            );
+        const zendesk = new Zendesk(host);
+        if (!await this.isHelpCenter(zendesk)) {
+            return await interaction.reply(ErrorEmbed.message(`${inlineCode(host)} is not a help center with a Zendesk compatible API.`));
         }
 
-        const request = new Request(`https://${name}.zendesk.com/api/v2/help_center/articles.json`);
-        try {
-            await request.getJSON();
-        } catch (e) {
-            if (e.response?.statusCode === 404 || e.code === 'ENOTFOUND') {
-                return await interaction.reply(ErrorEmbed.message('This Zendesk help center does not exist.'));
-            } else {
-                throw e;
-            }
-        }
-
-        guildSettings.helpcenter = name;
+        guildSettings.helpcenter = host;
         await guildSettings.save();
         await commandManager.updateCommandsForGuild(interaction.guild);
         await interaction.reply(new EmbedWrapper()
-            .setDescription(`Set help center to https://${name}.zendesk.com/hc/`)
+            .setDescription(`Set help center to ${zendesk.url}`)
             .setColor(colors.GREEN)
             .toMessage()
         );
     }
 
     /**
-     * @param {string} domain
+     * find the host of the help center (a name without a dot is a zendesk.com subdomain)
+     * @param {string} input
      * @returns {?string}
      */
-    findDomain(domain) {
-        const match = domain.match(/^(?:https?:\/\/)?([A-Z0-9-.]+)(?:[/?].*)?$/i);
+    findHost(input) {
+        const match = input.trim().match(/^(?:https?:\/\/)?([A-Z0-9-.]+)(?:[/?#].*)?$/i);
         if (!match) {
             return null;
         }
 
-        return match[1];
+        const host = match[1].toLowerCase().replace(/\.$/, '');
+        if (!host || host.startsWith('.') || host.includes('..') || isIP(host)) {
+            return null;
+        }
+
+        return host.includes('.') ? host : `${host}.zendesk.com`;
     }
 
     /**
-     * resolve the zendesk help center name
-     * @param {string} domain
-     * @returns {Promise<?string>}
+     * check that the article search of a help center works
+     * @param {Zendesk} zendesk
+     * @returns {Promise<boolean>}
      */
-    async findHelpCenterName(domain) {
-        if (domain.includes('.') && !ZENDESK_REGEX.test(domain)) {
-            domain = await this.resolveCNAME(domain);
-
-            if (!domain) {
-                return null;
-            }
-        }
-
-        const match = domain.match(ZENDESK_REGEX);
-        if (match) {
-            return match[1];
-        }
-
-        return domain;
-    }
-
-    /**
-     * find a CNAME record pointing to a zendesk help center
-     * @param {string} domain
-     * @returns {Promise<?string>}
-     */
-    async resolveCNAME(domain) {
+    async isHelpCenter(zendesk) {
         try {
-            const result = await resolveCname(domain);
-            return result.find(entry => entry.endsWith('.zendesk.com')) ?? null;
+            const data = await zendesk.searchArticles('help');
+            return Array.isArray(data?.results);
         }
         catch {
-            return null;
+            return false;
         }
     }
 
     getDescription() {
-        return 'Configure the Zendesk help center used for the article command';
+        return 'Configure the help center used for the article command';
     }
 
     getName() {

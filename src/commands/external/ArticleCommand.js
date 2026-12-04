@@ -131,7 +131,7 @@ export default class ArticleCommand extends Command {
 
         const query = interaction.options.getString('query') ?? '';
 
-        const cachedCompletions = completions.get(`${zendesk.identifier}:${query}`);
+        const cachedCompletions = completions.get(`${zendesk.host}:${query}`);
         if (cachedCompletions) {
             return cachedCompletions;
         }
@@ -142,7 +142,7 @@ export default class ArticleCommand extends Command {
                 return {name: title, value: title};
             });
 
-        completions.set(`${zendesk.identifier}:${query}`, articles, CACHE_DURATION);
+        completions.set(`${zendesk.host}:${query}`, articles, CACHE_DURATION);
 
         return articles;
     }

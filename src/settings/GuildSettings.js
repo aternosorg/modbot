@@ -1,18 +1,12 @@
 import Settings from './Settings.js';
 import TypeChecker from './TypeChecker.js';
-import {
-    bold,
-    channelMention,
-    Collection, HeadingLevel,
-    roleMention,
-} from 'discord.js';
+import {bold, channelMention, Collection, HeadingLevel, roleMention,} from 'discord.js';
 import Punishment, {PunishmentAction} from '../database/Punishment.js';
 import Zendesk from '../apis/Zendesk.js';
 import {formatTime, parseTime} from '../util/timeutils.js';
 import YouTubePlaylist from '../apis/YouTubePlaylist.js';
 import config from '../bot/Config.js';
 import {deepMerge} from '../util/util.js';
-import MessageBuilder from '../formatting/MessageBuilder.js';
 
 /**
  * @typedef {object} SafeSearchSettings
@@ -31,7 +25,7 @@ import MessageBuilder from '../formatting/MessageBuilder.js';
  * @property  {import('discord.js').Snowflake[]} [protectedRoles]     role ids that can't be targeted by moderations
  * @property  {PunishmentsJSON}                  [punishments]        automatic punishments for strikes
  * @property  {string}                           [playlist]           id of YouTube playlist for tutorials
- * @property  {string}                           [helpcenter]         subdomain of the zendesk help center
+ * @property  {string}                           [helpcenter]         host of the help center (Zendesk compatible API)
  * @property  {boolean}                          [invites]            allow invites (can be overwritten per channel)
  * @property  {number}                           [linkCooldown]       cooldown on links in s (user based)
  * @property  {number}                           [attachmentCooldown] cooldown on attachments in s (user based)
@@ -113,6 +107,11 @@ export default class GuildSettings extends Settings {
             'safeSearch',
         ]) {
             this[setting] = json[setting];
+        }
+
+        // older versions only stored the subdomain of a zendesk.com help center
+        if (this.helpcenter && !this.helpcenter.includes('.')) {
+            this.helpcenter = `${this.helpcenter}.zendesk.com`;
         }
 
         if (json.protectedRoles instanceof Array)
@@ -217,7 +216,7 @@ export default class GuildSettings extends Settings {
     getConnectionsSettings() {
         return [
             'youtube', `Playlist: ${this.playlist ? this.getPlaylist().getFormattedUrl() : 'disabled'}`,
-            'zendesk', `Helpcenter: ${this.helpcenter ? `https://${this.helpcenter}.zendesk.com/` : 'disabled'}`,
+            'zendesk', `Helpcenter: ${this.helpcenter ? `https://${this.helpcenter}/` : 'disabled'}`,
         ];
     }
 

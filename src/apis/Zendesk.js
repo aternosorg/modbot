@@ -18,12 +18,22 @@ import got from 'got';
  */
 
 export default class Zendesk {
-    constructor(identifier) {
-        this.identifier = identifier;
+    /**
+     * @param {string} host host of a help center with a Zendesk compatible API (e.g. 'aternos.zendesk.com')
+     */
+    constructor(host) {
+        this.host = host;
+    }
+
+    /**
+     * @returns {string} base url of the help center
+     */
+    get url() {
+        return `https://${this.host}/`;
     }
 
     async #request(endpoint) {
-        return got.get(`https://${this.identifier}.zendesk.com/${endpoint}`).json();
+        return got.get(new URL(endpoint, this.url)).json();
     }
 
     /**
