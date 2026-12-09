@@ -84,6 +84,10 @@ These credentials are used for the following apis if you enabled them in the con
 - Cloud Vision
 - Cloud Logging
 
+If you don't configure any credentials, ModBot uses
+[Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials),
+e.g. the service account of the Cloud Run service or Compute Engine VM it runs on.
+
 ### Base64 Encoded
 If you're using environment variables it is recommended to base64 encode the credentials JSON object and set them in the
 environment variable `MODBOT_GOOGLE_CLOUD_CREDENTIALS`. If this variable is set ModBot will ignore the other variables.

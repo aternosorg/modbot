@@ -12,7 +12,7 @@ export class Logger {
     get cloudLog() {
         return this.#cloudLog ??= new Logging({
             projectId: this.config.projectId,
-            credentials: config.data.googleCloud.credentials
+            credentials: config.data.googleCloud.credentials ?? undefined
         }).log(this.config.logName);
     }
 

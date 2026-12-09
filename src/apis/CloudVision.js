@@ -18,7 +18,7 @@ export class CloudVision {
         }
 
         return this.#imageAnnotatorClient ??= new vision.ImageAnnotatorClient({
-            credentials: config.data.googleCloud.credentials
+            credentials: config.data.googleCloud.credentials ?? undefined
         });
     }
 
