@@ -20,7 +20,7 @@ you can easily add any additional options accepted by [mysql2](https://www.npmjs
 to encode the entire database configuration JSON object as base64 and set it in the environment variable `MODBOT_DATABASE`.
 
 ### Host
-Database hostname or IP
+Database hostname or IP. Not needed with [Cloud SQL](#cloud-sql-optional).
 
 | type   | config file     | environment            |
 |--------|-----------------|------------------------|
@@ -34,7 +34,7 @@ Database username (Default: `modbot`)
 | string | `database.user` | `MODBOT_DATABASE_USER` |
 
 ### Password
-Database password
+Database password. Leave it unset to log in with IAM database authentication on [Cloud SQL](#cloud-sql-optional).
 
 | type   | config file         | environment                |
 |--------|---------------------|----------------------------|
@@ -63,6 +63,48 @@ Database port (Default: `3306`)
     "password": "password",
     "database": "modbot",
     "port": 3306
+  }
+}
+```
+
+### Cloud SQL (optional)
+Instead of a host and port, the bot can connect to a [Google Cloud SQL](https://cloud.google.com/sql) for MySQL instance
+through the [Cloud SQL Node.js Connector](https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector). The
+connector encrypts the connection and authorizes it with the Cloud SQL Admin API. It uses
+[Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials), e.g.
+the service account of the Cloud Run service or VM the bot runs on. That account needs the role `Cloud SQL Client`.
+
+If no password is set, the bot logs in with
+[IAM database authentication](https://cloud.google.com/sql/docs/mysql/iam-authentication) as that account. Set the user
+to the IAM database user: for a service account, the part of its email address before the `@`. The account also needs
+the role `Cloud SQL Instance User`, and the instance needs the flag `cloudsql_iam_authentication` turned on.
+
+Without a Cloud SQL instance, host and port are used as before.
+
+#### Instance
+Instance connection name, e.g. `my-project:europe-west3:my-instance`. Setting it enables the connector.
+
+| type   | config file                  | environment                         |
+|--------|------------------------------|-------------------------------------|
+| string | `database.cloudSql.instance` | `MODBOT_DATABASE_CLOUD_SQL_INSTANCE` |
+
+#### IP Type
+Which IP address of the instance to connect to: `PUBLIC`, `PRIVATE` or `PSC` (Default: `PUBLIC`)
+
+| type   | config file                | environment                        |
+|--------|----------------------------|------------------------------------|
+| string | `database.cloudSql.ipType` | `MODBOT_DATABASE_CLOUD_SQL_IP_TYPE` |
+
+#### Cloud SQL JSON Example
+```json
+{
+  "database": {
+    "user": "my-service-account",
+    "database": "modbot",
+    "cloudSql": {
+      "instance": "my-project:europe-west3:my-instance",
+      "ipType": "PRIVATE"
+    }
   }
 }
 ```

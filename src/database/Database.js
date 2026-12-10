@@ -30,12 +30,23 @@ export class Database {
     #waiting = [];
 
     /**
+     * Cloud SQL connector, only created when a Cloud SQL instance is configured
+     * @type {?import('@google-cloud/cloud-sql-connector').Connector}
+     */
+    #cloudSqlConnector = null;
+
+    /**
      * @returns {Promise<void>}
      */
     async connect() {
-        this.options = config.data.database;
-        if (!this.options) {
+        if (!config.data.database) {
             throw new Error('Missing database configuration! Make sure your config is up to date!');
+        }
+
+        const {cloudSql, ...options} = config.data.database;
+        this.options = options;
+        if (cloudSql) {
+            Object.assign(this.options, await this.#getCloudSqlOptions(cloudSql));
         }
 
         this.options.charset = 'utf8mb4';
@@ -43,6 +54,31 @@ export class Database {
         this.options.bigNumberStrings = true;
         this.options.multipleStatements = true;
         await this.#connect();
+    }
+
+    /**
+     * Connection options for the Cloud SQL connector. It connects with TLS and certificates from the Cloud SQL Admin API,
+     * using Application Default Credentials. Without a password it logs in with IAM database authentication as the
+     * service account or user of those credentials.
+     * @param {import('../bot/Config.js').CloudSqlConfig} cloudSql
+     * @returns {Promise<import('mysql2').ConnectionOptions>}
+     */
+    async #getCloudSqlOptions(cloudSql) {
+        // Imported here, so setups without Cloud SQL never load it.
+        const {Connector} = await import('@google-cloud/cloud-sql-connector');
+        this.#cloudSqlConnector ??= new Connector();
+
+        const iam = !this.options.password;
+        if (iam) {
+            delete this.options.password;
+        }
+
+        // The connector refreshes certificates and IAM tokens itself, every reconnect gets a fresh stream.
+        return await this.#cloudSqlConnector.getOptions({
+            instanceConnectionName: cloudSql.instance,
+            ipType: cloudSql.ipType,
+            authType: iam ? 'IAM' : 'PASSWORD',
+        });
     }
 
     /**
