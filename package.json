@@ -23,6 +23,7 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@google-cloud/cloud-sql-connector": "^1.13.1",
     "@google-cloud/logging": "^12.0.0",
     "@google-cloud/vision": "^5.3.3",
     "@googleapis/youtube": "^34.0.0",

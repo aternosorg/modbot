@@ -25,6 +25,13 @@ import {exists, readJSON} from '../util/fsutils.js';
  * @property {string} password
  * @property {string} database
  * @property {number} port
+ * @property {?CloudSqlConfig} cloudSql
+ */
+
+/**
+ * @typedef {object} CloudSqlConfig connect through the Cloud SQL connector instead of host and port
+ * @property {string} instance instance connection name, e.g. my-project:europe-west3:my-instance
+ * @property {string} ipType PUBLIC, PRIVATE or PSC
  */
 
 /**
@@ -109,8 +116,14 @@ export class Config {
         database.password ??= await this.#get(['database', 'password']);
         database.database ??= await this.#get(['database', 'database'], "modbot");
         database.port ??= await this.#get(['database', 'port'], 3306, parseInt);
-        if (typeof database !== 'object' || !database.host) {
-            await logger.error('No valid database host provided.\nConfigure database as described in the CONFIGURATION.md');
+        database.cloudSql ??= {};
+        database.cloudSql.instance ??= await this.#get(['database', 'cloudSql', 'instance']);
+        database.cloudSql.ipType ??= await this.#get(['database', 'cloudSql', 'ipType'], 'PUBLIC');
+        if (!database.cloudSql.instance) {
+            database.cloudSql = null;
+        }
+        if (typeof database !== 'object' || (!database.host && !database.cloudSql)) {
+            await logger.error('No valid database host or Cloud SQL instance provided.\nConfigure database as described in the CONFIGURATION.md');
             process.exit(1);
         }
 
