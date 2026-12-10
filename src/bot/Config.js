@@ -13,7 +13,7 @@ import {exists, readJSON} from '../util/fsutils.js';
 
 /**
  * @typedef {object} GoogleCloudConfig
- * @property {GoogleCloudCredentials} credentials
+ * @property {?GoogleCloudCredentials} credentials null: use Application Default Credentials
  * @property {CloudLoggingConfig} logging
  * @property {VisionConfig} vision
  */
@@ -114,13 +114,17 @@ export class Config {
             process.exit(1);
         }
 
-        /** @type {GoogleCloudCredentials} */
+        /** @type {?GoogleCloudCredentials} */
         let googleCloudCredentials = await this.#get(['googleCloud', 'credentials'], null, this.#parseBase64Json);
         if (!googleCloudCredentials) {
-            googleCloudCredentials = {
-                client_email: await this.#get(['googleCloud', 'credentials', 'client_email']),
-                private_key: (await this.#get(['googleCloud', 'credentials', 'private_key']))?.replaceAll('\\n', '\n'),
-            };
+            const clientEmail = await this.#get(['googleCloud', 'credentials', 'client_email']);
+            const privateKey = await this.#get(['googleCloud', 'credentials', 'private_key']);
+            // Without explicit credentials the Google clients use Application Default Credentials,
+            // e.g. the service account of the Cloud Run service or VM the bot runs on.
+            googleCloudCredentials = clientEmail || privateKey ? {
+                client_email: clientEmail,
+                private_key: privateKey?.replaceAll('\\n', '\n'),
+            } : null;
         }
 
         this.#data = {
